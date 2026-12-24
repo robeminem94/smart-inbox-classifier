@@ -1,19 +1,17 @@
 import { NextResponse } from "next/server";
 import { classifyMessage } from "@/lib/aiClassifier";
+import { classificationErrorResponse, readJsonBody } from "@/lib/apiRequest";
 import { validateMessageInput } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  let payload: unknown;
-
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON request body." }, { status: 400 });
+  const body = await readJsonBody(request);
+  if (!body.success) {
+    return body.response;
   }
 
-  const validation = validateMessageInput(payload);
+  const validation = validateMessageInput(body.payload);
   if (!validation.success) {
     return NextResponse.json({ error: "Validation failed.", details: validation.errors }, { status: 400 });
   }
@@ -23,7 +21,6 @@ export async function POST(request: Request) {
     console.info("[inbound-webhook] message classified successfully");
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to classify inbound message.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return classificationErrorResponse(error);
   }
 }

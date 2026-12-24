@@ -34,6 +34,17 @@ Rules:
 - automationSuggestion should be concrete, such as Create CRM lead, Send auto-reply, Assign to sales, Create support ticket, Add invoice label, or Ignore spam.
 - Return JSON only. Do not include markdown, comments, or extra text.`;
 
+/** Error whose message is safe to return to API callers. Upstream details are only logged on the server. */
+export class ClassifierError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ClassifierError";
+  }
+}
+
 function extractJson(content: string): unknown {
   const trimmed = content.trim();
 
@@ -43,52 +54,72 @@ function extractJson(content: string): unknown {
     const firstBrace = trimmed.indexOf("{");
     const lastBrace = trimmed.lastIndexOf("}");
 
-    if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
-      throw new Error("AI response did not contain a JSON object.");
+    try {
+      return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+    } catch {
+      throw new ClassifierError("The AI service returned an unreadable response. Try again.", 502);
     }
-
-    return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
   }
 }
 
 const FETCH_TIMEOUT_MS = 30_000;
+const MAX_OUTPUT_TOKENS = 2_000;
+
+async function requestCompletion(apiKey: string, input: IncomingMessageInput): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+  try {
+    return await fetch(OPENAI_API_URL, {
+      signal: controller.signal,
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        temperature: 0.2,
+        max_completion_tokens: MAX_OUTPUT_TOKENS,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: `Classify this business message. Return JSON only.\n\n${JSON.stringify(input, null, 2)}`,
+          },
+        ],
+      }),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new ClassifierError("The AI service took too long to respond. Try again.", 504);
+    }
+
+    console.error("[classifier] OpenAI request failed", error);
+    throw new ClassifierError("The AI service could not be reached. Try again later.", 502);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export async function classifyMessage(input: IncomingMessageInput): Promise<AiClassificationResult> {
   const apiKey = process.env.OPENAI_API_KEY;
 
   if (!apiKey) {
-    throw new Error("OPENAI_API_KEY is not configured.");
+    throw new ClassifierError("OPENAI_API_KEY is not configured.", 500);
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-  const response = await fetch(OPENAI_API_URL, {
-    signal: controller.signal,
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || "gpt-4o-mini",
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        {
-          role: "user",
-          content: `Classify this business message. Return JSON only.\n\n${JSON.stringify(input, null, 2)}`,
-        },
-      ],
-    }),
-  });
-
-  clearTimeout(timeout);
+  const response = await requestCompletion(apiKey, input);
 
   if (!response.ok) {
     const details = await response.text();
-    throw new Error(`OpenAI request failed with status ${response.status}: ${details.slice(0, 300)}`);
+    console.error(`[classifier] OpenAI request failed with status ${response.status}: ${details.slice(0, 300)}`);
+
+    if (response.status === 429) {
+      throw new ClassifierError("The AI service is busy or has reached its limit. Try again later.", 503);
+    }
+    throw new ClassifierError("The AI service could not process this message. Try again later.", 502);
   }
 
   const data = (await response.json()) as {
@@ -97,7 +128,7 @@ export async function classifyMessage(input: IncomingMessageInput): Promise<AiCl
   const content = data.choices?.[0]?.message?.content;
 
   if (!content) {
-    throw new Error("OpenAI returned an empty response.");
+    throw new ClassifierError("The AI service returned an empty response. Try again.", 502);
   }
 
   return normalizeClassificationResult(extractJson(content));

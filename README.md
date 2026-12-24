@@ -153,6 +153,8 @@ This endpoint can be connected to forms, Make.com, n8n, Zapier, or custom websit
 
 The webhook does not include authentication in version 1 because this is a portfolio demo. Before production use, add webhook authentication with a shared secret, API key, HMAC signature verification, or platform-specific verification.
 
+`/api/classify-message`, which the analyzer form uses, is open as well, and neither route has a rate limit. Every accepted request is billed to your OpenAI key, so do not deploy publicly with a funded key before adding both. Request size and AI output length are capped.
+
 Never expose `OPENAI_API_KEY` in frontend code. Keep it in `.env.local` or your deployment provider's server-side environment variables.
 
 ## Project Structure
@@ -176,8 +178,10 @@ Never expose `OPENAI_API_KEY` in frontend code. Keep it in `.env.local` or your 
   EmptyState.tsx
 /lib
   aiClassifier.ts
+  apiRequest.ts
   localStorage.ts
   types.ts
+  useSavedMessages.ts
   validation.ts
 ```
 
