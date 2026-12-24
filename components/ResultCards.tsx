@@ -15,12 +15,17 @@ interface ResultCardsProps {
 }
 
 export function ResultCards({ result, messageInput, onAnalyzeAnother }: ResultCardsProps) {
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
 
   function handleSave() {
-    if (!messageInput) return;
-    saveMessage(messageInput, result);
-    setSaveStatus("saved");
+    if (!messageInput || saveStatus === "saved") return;
+
+    try {
+      saveMessage(messageInput, result);
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+    }
   }
 
   return (
@@ -89,7 +94,8 @@ export function ResultCards({ result, messageInput, onAnalyzeAnother }: ResultCa
           <button
             type="button"
             onClick={handleSave}
-            className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            disabled={saveStatus === "saved"}
+            className="rounded-full bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {saveStatus === "saved" ? "Saved to inbox" : "Save to inbox"}
           </button>
@@ -110,6 +116,11 @@ export function ResultCards({ result, messageInput, onAnalyzeAnother }: ResultCa
           >
             Analyze another message
           </button>
+        ) : null}
+        {saveStatus === "error" ? (
+          <p role="alert" className="w-full text-sm text-red-700">
+            This message could not be saved. Your browser storage may be full or blocked. Copy the results you need before leaving this page.
+          </p>
         ) : null}
       </div>
     </section>
