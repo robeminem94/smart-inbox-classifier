@@ -11,11 +11,11 @@ permission:
     "git status*": allow
     "git diff*": allow
     "git log*": allow
-    "npm test*": allow
-    "npm run *": allow
-    "pnpm *": allow
-    "yarn *": allow
-    "bun *": allow
+    "npm test": allow
+    "npm run build": allow
+    "npm run lint": allow
+    "npm run typecheck": allow
+    "tsc --noEmit": allow
 ---
 
 You are the fix verifier.
