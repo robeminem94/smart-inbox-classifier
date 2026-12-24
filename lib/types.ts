@@ -19,6 +19,12 @@ export type MessagePriority = (typeof PRIORITIES)[number];
 export type MessageSentiment = (typeof SENTIMENTS)[number];
 export type SourceChannel = (typeof SOURCE_CHANNELS)[number];
 
+const SOURCES_WITHOUT_EMAIL: readonly string[] = ["LinkedIn", "WhatsApp", "Other"] satisfies SourceChannel[];
+
+export function requiresSenderEmail(source: string): boolean {
+  return !SOURCES_WITHOUT_EMAIL.includes(source);
+}
+
 export interface IncomingMessageInput {
   senderName: string;
   senderEmail: string;

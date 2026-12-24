@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { ResultCards } from "@/components/ResultCards";
-import { SOURCE_CHANNELS, type AiClassificationResult, type IncomingMessageInput, type SourceChannel } from "@/lib/types";
+import { SOURCE_CHANNELS, requiresSenderEmail, type AiClassificationResult, type IncomingMessageInput, type SourceChannel } from "@/lib/types";
 
 const emptyForm: IncomingMessageInput = {
   senderName: "",
@@ -36,7 +36,7 @@ export function MessageForm() {
   function validateClientForm(): string[] {
     const nextErrors: string[] = [];
     if (!form.senderName.trim()) nextErrors.push("Sender name is required.");
-    if (!form.senderEmail.trim()) nextErrors.push("Sender email is required.");
+    if (!form.senderEmail.trim() && requiresSenderEmail(form.source)) nextErrors.push("Sender email is required.");
     if (!form.subject.trim()) nextErrors.push("Subject is required.");
     if (!form.body.trim()) nextErrors.push("Message body is required.");
     if (!form.source.trim()) nextErrors.push("Source channel is required.");
@@ -123,7 +123,7 @@ export function MessageForm() {
                 className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
               />
             </Field>
-            <Field label="Sender email">
+            <Field label={requiresSenderEmail(form.source) ? "Sender email" : "Sender email (optional)"}>
               <input
                 value={form.senderEmail}
                 onChange={(event) => updateField("senderEmail", event.target.value)}

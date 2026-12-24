@@ -3,6 +3,7 @@ import {
   PRIORITIES,
   SENTIMENTS,
   SOURCE_CHANNELS,
+  requiresSenderEmail,
   type AiClassificationResult,
   type IncomingMessageInput,
   type MessageCategory,
@@ -15,6 +16,7 @@ type ValidationSuccess = { success: true; data: IncomingMessageInput };
 type ValidationFailure = { success: false; errors: string[] };
 
 const MAX_FIELD_LENGTH = 12_000;
+const MAX_EMAIL_LENGTH = 254;
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,7 +27,8 @@ function asTrimmedString(value: unknown): string {
 }
 
 function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  // Check the length first and keep dots out of the domain labels, so matching stays linear.
+  return value.length <= MAX_EMAIL_LENGTH && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(value);
 }
 
 function isSourceChannel(value: string): value is SourceChannel {
@@ -46,7 +49,7 @@ export function validateMessageInput(payload: unknown): ValidationSuccess | Vali
   const errors: string[] = [];
 
   if (!senderName) errors.push("Sender name is required.");
-  if (!senderEmail) errors.push("Sender email is required.");
+  if (!senderEmail && requiresSenderEmail(source)) errors.push("Sender email is required.");
   if (senderEmail && !isEmail(senderEmail)) errors.push("Sender email must be valid.");
   if (!subject) errors.push("Message subject is required.");
   if (!body) errors.push("Message body is required.");
@@ -94,8 +97,10 @@ function stringField(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function booleanField(value: unknown): boolean {
-  return typeof value === "boolean" ? value : false;
+function humanFollowUpField(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  // Anything unclear counts as "review needed", so automations never skip a person by accident.
+  return stringField(value).toLowerCase() !== "false";
 }
 
 function confidenceField(value: unknown): number {
@@ -120,7 +125,7 @@ export function normalizeClassificationResult(value: unknown): AiClassificationR
     intent: stringField(value.intent),
     summary: stringField(value.summary),
     suggestedLabel: stringField(value.suggestedLabel),
-    requiresHumanFollowUp: booleanField(value.requiresHumanFollowUp),
+    requiresHumanFollowUp: humanFollowUpField(value.requiresHumanFollowUp),
     confidenceScore: confidenceField(value.confidenceScore),
     reasoningShort: stringField(value.reasoningShort),
     suggestedNextAction: stringField(value.suggestedNextAction),
