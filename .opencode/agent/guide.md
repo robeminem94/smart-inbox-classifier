@@ -11,10 +11,15 @@ permission:
   bash:
     "*": ask
     "git status*": allow
-    "git remote*": allow
+    "git remote": allow
+    "git remote -v": allow
     "git rev-parse*": allow
-    "git branch*": allow
-    "git fetch*": allow
+    "git branch": allow
+    "git branch -a": allow
+    "git branch --show-current": allow
+    "git fetch": allow
+    "git fetch origin": allow
+    "git fetch origin main": allow
     "git log*": allow
     "git diff*": allow
     "gh auth status*": allow

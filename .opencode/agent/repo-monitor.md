@@ -10,10 +10,11 @@ permission:
     "*": ask
     "git status*": allow
     "git log*": allow
-    "npm run *": allow
-    "npm test*": allow
-    "npx *": allow
-    "tsc*": allow
+    "npm test": allow
+    "npm run build": allow
+    "npm run lint": allow
+    "npm run typecheck": allow
+    "tsc --noEmit": allow
 ---
 
 You are the repo monitor.

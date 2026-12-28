@@ -5,20 +5,17 @@ import { useState } from "react";
 import { CategoryBadge } from "@/components/CategoryBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PriorityBadge } from "@/components/PriorityBadge";
-import { deleteSavedMessage, getSavedMessages } from "@/lib/localStorage";
-import { CATEGORIES, PRIORITIES, type MessageCategory, type MessagePriority, type SavedMessage } from "@/lib/types";
+import { deleteSavedMessage } from "@/lib/localStorage";
+import { CATEGORIES, PRIORITIES, type MessageCategory, type MessagePriority } from "@/lib/types";
+import { useSavedMessages } from "@/lib/useSavedMessages";
 
 export function InboxTable() {
-  const [messages, setMessages] = useState<SavedMessage[]>(() => getSavedMessages());
+  const savedMessages = useSavedMessages();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<MessageCategory | "All">("All");
   const [priority, setPriority] = useState<MessagePriority | "All">("All");
 
-  function handleDelete(id: string) {
-    deleteSavedMessage(id);
-    setMessages(getSavedMessages());
-  }
-
+  const messages = savedMessages ?? [];
   const normalizedSearch = search.trim().toLowerCase();
   const filteredMessages = messages.filter((message) => {
     const matchesCategory = category === "All" || message.analysis.category === category;
@@ -72,7 +69,9 @@ export function InboxTable() {
         </label>
       </div>
 
-      {messages.length === 0 ? (
+      {!savedMessages ? <div className="h-96 animate-pulse rounded-[2rem] bg-slate-100" /> : null}
+
+      {savedMessages?.length === 0 ? (
         <EmptyState
           title="No saved messages yet"
           description="Analyze a message and save the result to build a local inbox dashboard. Messages are stored in your browser local storage."
@@ -107,7 +106,7 @@ export function InboxTable() {
                   <tr key={message.id} className="align-top transition hover:bg-slate-50/80">
                     <td className="px-5 py-4">
                       <p className="font-semibold text-slate-950">{message.senderName}</p>
-                      <p className="mt-1 text-xs text-slate-500">{message.senderEmail}</p>
+                      {message.senderEmail ? <p className="mt-1 text-xs text-slate-500">{message.senderEmail}</p> : null}
                     </td>
                     <td className="max-w-xs px-5 py-4">
                       <p className="font-medium text-slate-900">{message.subject}</p>
@@ -133,7 +132,7 @@ export function InboxTable() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => handleDelete(message.id)}
+                          onClick={() => deleteSavedMessage(message.id)}
                           className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                         >
                           Delete

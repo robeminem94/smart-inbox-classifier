@@ -7,30 +7,40 @@ permission:
   grep: allow
   edit: allow
   bash:
+    # The last matching rule wins, so keep stricter rules below the allow rule they limit.
     "*": ask
     "git status*": allow
-    "git remote*": allow
+    "git remote": allow
+    "git remote -v": allow
     "git rev-parse*": allow
-    "git branch*": allow
-    "git fetch*": allow
-    "git switch*": allow
-    "git checkout*": allow
+    "git branch": allow
+    "git branch -a": allow
+    "git branch --show-current": allow
+    "git fetch": allow
+    "git fetch origin": allow
+    "git fetch origin main": allow
+    "git switch main": allow
+    "git switch -c agent/*": allow
+    "git switch -c agent/* ?*": ask
     "git diff*": allow
     "git log*": allow
     "git add *": allow
     "git commit*": allow
-    "git push*": allow
+    "git push -u origin agent/*": allow
+    "git push -u origin agent/* ?*": ask
+    "git push*:*": ask
+    "git push* --force*": deny
+    "git push* -f*": deny
     "gh auth status*": allow
     "gh repo view*": allow
     "gh pr view*": allow
     "gh pr comment*": allow
     "gh pr create*": allow
     "gh pr edit*": allow
-    "npm test*": allow
-    "npm run *": allow
-    "pnpm *": allow
-    "yarn *": allow
-    "bun *": allow
+    "npm test": allow
+    "npm run build": allow
+    "npm run lint": allow
+    "npm run typecheck": allow
 ---
 
 You are the fix builder. You are the only agent that may edit files.

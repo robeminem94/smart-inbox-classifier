@@ -2,15 +2,24 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo } from "react";
 import { CopyButton } from "@/components/CopyButton";
 import { EmptyState } from "@/components/EmptyState";
 import { ResultCards } from "@/components/ResultCards";
-import { getSavedMessageById } from "@/lib/localStorage";
+import { useSavedMessages } from "@/lib/useSavedMessages";
 
 export default function MessageDetailPage() {
   const params = useParams<{ id: string }>();
-  const message = useMemo(() => getSavedMessageById(params.id) || null, [params.id]);
+  const messages = useSavedMessages();
+
+  if (!messages) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="h-96 animate-pulse rounded-[2rem] bg-slate-100" />
+      </div>
+    );
+  }
+
+  const message = messages.find((item) => item.id === params.id);
 
   if (!message) {
     return (
@@ -44,7 +53,7 @@ export default function MessageDetailPage() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Original sender info</p>
             <div className="mt-5 grid gap-4 text-sm text-slate-700">
               <InfoRow label="Sender" value={message.senderName} />
-              <InfoRow label="Email" value={message.senderEmail} />
+              <InfoRow label="Email" value={message.senderEmail || "Not provided"} />
               <InfoRow label="Source" value={message.source} />
               <InfoRow label="Suggested label" value={message.analysis.suggestedLabel} />
             </div>
